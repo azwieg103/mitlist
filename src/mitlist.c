@@ -41,7 +41,8 @@ static const category categories[] = {
     {"Prometheus", "prometheus"}, {"Kubernetes", "kubernetes"},
     {"Hadoop NameNode", "nn"}, {"Hadoop DataNode", "dn"},
     {"etcd", "etcd"}, {"NTP", "ntp"},
-    {"Auto-Enroll", "auto-enroll"}, {"Admin", "admin"}
+    {"Auto-Enroll", "auto-enroll"}, {"Admin", "admin"},
+    {"Kerberos Admin", "kadmin"}
 };
 #define CATEGORY_COUNT (sizeof(categories) / sizeof(categories[0]))
 
@@ -62,7 +63,7 @@ static void usage(FILE *out)
         "                            jboss, was, weblogic, jenkins, elasticsearch,\n"
         "                            solr, docker, ssh, ftp, sftp, afs, ceph, dns,\n"
         "                            dhcp, radius, tacacs, nagios, zabbix,\n"
-        "                            prometheus, kubernetes, nn, dn, etcd, ntp, auto-enroll, admin, other\n"
+        "                            prometheus, kubernetes, nn, dn, etcd, ntp, auto-enroll, admin, kadmin, other\n"
         "  -f, --filter PATTERN    Case-insensitive shell-style principal filter\n"
         "  -r, --realm REALM       Restrict results to REALM\n"
         "  -i, --info              Show default realm and configured Kerberos servers\n"
@@ -494,17 +495,19 @@ static int principal_category(const char *principal)
 {
     const char *slash = strchr(principal, '/');
     if (!slash) return 0;
+    if ((size_t)(slash - principal) == 6 && strncasecmp(principal, "kadmin", 6) == 0)
+        return (int)CATEGORY_COUNT - 1;
     const char *at = strrchr(principal, '@');
     if (at && at > slash) {
         const char *instance = slash + 1;
         size_t len = (size_t)(at - instance);
         if (len == 6 && strncasecmp(instance, "enroll", len) == 0)
-            return (int)CATEGORY_COUNT - 2;
+            return (int)CATEGORY_COUNT - 3;
         if (len == 5 && strncasecmp(instance, "admin", len) == 0)
-            return (int)CATEGORY_COUNT - 1;
+            return (int)CATEGORY_COUNT - 2;
     }
     size_t service_len = (size_t)(slash - principal);
-    for (size_t i = 1; i < CATEGORY_COUNT - 2; ++i)
+    for (size_t i = 1; i < CATEGORY_COUNT - 3; ++i)
         if (strlen(categories[i].service) == service_len &&
             strncasecmp(principal, categories[i].service, service_len) == 0)
             return (int)i;
@@ -571,7 +574,8 @@ int main(int argc, char **argv)
         if (!normalized) return EXIT_FAILURE;
         if (!strcmp(normalized, "user") || !strcmp(normalized, "users")) selected = 0;
         else if (!strcmp(normalized, "other")) selected = (int)CATEGORY_COUNT;
-        else if (!strcmp(normalized, "enroll")) selected = (int)CATEGORY_COUNT - 2;
+        else if (!strcmp(normalized, "enroll")) selected = (int)CATEGORY_COUNT - 3;
+        else if (!strcmp(normalized, "kerberos admin") || !strcmp(normalized, "kerberos-admin")) selected = (int)CATEGORY_COUNT - 1;
         else for (size_t i = 1; i < CATEGORY_COUNT; ++i)
             if (!strcasecmp(normalized, categories[i].service)) selected = (int)i;
         free(normalized);
