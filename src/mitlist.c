@@ -40,7 +40,8 @@ static const category categories[] = {
     {"TACACS+", "tacacs"}, {"Nagios", "nagios"}, {"Zabbix", "zabbix"},
     {"Prometheus", "prometheus"}, {"Kubernetes", "kubernetes"},
     {"Hadoop NameNode", "nn"}, {"Hadoop DataNode", "dn"},
-    {"etcd", "etcd"}, {"NTP", "ntp"}
+    {"etcd", "etcd"}, {"NTP", "ntp"},
+    {"Auto-Enroll", "auto-enroll"}, {"Admin", "admin"}
 };
 #define CATEGORY_COUNT (sizeof(categories) / sizeof(categories[0]))
 
@@ -61,7 +62,7 @@ static void usage(FILE *out)
         "                            jboss, was, weblogic, jenkins, elasticsearch,\n"
         "                            solr, docker, ssh, ftp, sftp, afs, ceph, dns,\n"
         "                            dhcp, radius, tacacs, nagios, zabbix,\n"
-        "                            prometheus, kubernetes, nn, dn, etcd, ntp\n"
+        "                            prometheus, kubernetes, nn, dn, etcd, ntp, auto-enroll, admin, other\n"
         "  -f, --filter PATTERN    Case-insensitive shell-style principal filter\n"
         "  -r, --realm REALM       Restrict results to REALM\n"
         "  -i, --info              Show default realm and configured Kerberos servers\n"
@@ -493,8 +494,17 @@ static int principal_category(const char *principal)
 {
     const char *slash = strchr(principal, '/');
     if (!slash) return 0;
+    const char *at = strrchr(principal, '@');
+    if (at && at > slash) {
+        const char *instance = slash + 1;
+        size_t len = (size_t)(at - instance);
+        if (len == 6 && strncasecmp(instance, "enroll", len) == 0)
+            return (int)CATEGORY_COUNT - 2;
+        if (len == 5 && strncasecmp(instance, "admin", len) == 0)
+            return (int)CATEGORY_COUNT - 1;
+    }
     size_t service_len = (size_t)(slash - principal);
-    for (size_t i = 1; i < CATEGORY_COUNT; ++i)
+    for (size_t i = 1; i < CATEGORY_COUNT - 2; ++i)
         if (strlen(categories[i].service) == service_len &&
             strncasecmp(principal, categories[i].service, service_len) == 0)
             return (int)i;
@@ -560,6 +570,8 @@ int main(int argc, char **argv)
         char *normalized = lower_copy(type);
         if (!normalized) return EXIT_FAILURE;
         if (!strcmp(normalized, "user") || !strcmp(normalized, "users")) selected = 0;
+        else if (!strcmp(normalized, "other")) selected = (int)CATEGORY_COUNT;
+        else if (!strcmp(normalized, "enroll")) selected = (int)CATEGORY_COUNT - 2;
         else for (size_t i = 1; i < CATEGORY_COUNT; ++i)
             if (!strcasecmp(normalized, categories[i].service)) selected = (int)i;
         free(normalized);
